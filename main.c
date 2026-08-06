@@ -4,48 +4,60 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/socket.h>
 #include <sys/types.h>
 
+#define MY_PORT "3490"
+#define BACKLOG 10
+
 int main() {
-  struct addrinfo hints;
-  struct addrinfo *servinfo;
+  struct addrinfo hints, *res, *r;
+  memset(&hints, 0, sizeof(hints));
+  hints.ai_family = AF_UNSPEC;
+  hints.ai_flags = AI_PASSIVE;
+  hints.ai_socktype = SOCK_STREAM;
+
   int status;
-  if ((status = getaddrinfo(NULL, "3490", &hints, &servinfo)) != 0) {
-    fprintf(stderr, "Error when getting address info: %s",
-            gai_strerror(status));
+
+  if ((status = getaddrinfo(NULL, MY_PORT, &hints, &res)) != 0) {
+    printf("Error on gai: %s\n", gai_strerror(status));
     exit(1);
   }
 
-  int addresses_found = 0;
-  while (servinfo != NULL) {
-    char ip4[INET_ADDRSTRLEN];
-    inet_ntop(AF_INET, &servinfo->ai_addr, ip4, INET_ADDRSTRLEN);
-    int port = ((struct sockaddr_in *)(servinfo->ai_addr))->sin_port;
-    addresses_found++;
-    fprintf(stdout, "Address %d found: %s and port %d\n", addresses_found, ip4,
-            port);
-    fprintf(stdout, "Trying to bind to address %s\n", ip4);
-    int sd = socket(servinfo->ai_family, servinfo->ai_socktype,
-                    servinfo->ai_protocol);
-    if ((status = bind(sd, servinfo->ai_addr, servinfo->ai_addrlen)) == 0) {
-      fprintf(stdout, "Socket bound to address %s\n", ip4);
-      if (listen(sd, 2) == 0) {
-        fprintf(stdout, "Waiting for connection on address: %s\n...", ip4);
-
-        struct sockaddr_in peer_socket;
-        socklen_t peer_socket_size = sizeof(peer_socket);
-        if (accept(sd, (struct sockaddr *)&peer_socket, &peer_socket_size) ==
-            0) {
-          inet_ntop(AF_INET, &peer_socket.sin_addr, ip4, INET_ADDRSTRLEN);
-          fprintf(stdout, "Connection accepted to peer from ip: %s", ip4);
-        }
-      }
-
-      break;
+  for (r = res; r != NULL; r = r->ai_next) {
+    int sd = socket(r->ai_family, r->ai_socktype, r->ai_protocol);
+    if (sd == -1) {
+      perror("socket creation error");
+      continue;
     }
-    fprintf(stdout, "Failed, trying next address\n");
 
-    servinfo = servinfo->ai_next;
+    if (bind(sd, r->ai_addr, r->ai_addrlen) == -1) {
+      perror("Error on binding");
+      continue;
+    }
+
+    if (listen(sd, BACKLOG) == -1) {
+      perror("listen");
+      continue;
+    }
+
+    int ip_addr_len =
+        r->ai_family == AF_INET ? INET_ADDRSTRLEN : INET6_ADDRSTRLEN;
+    char ip_str[ip_addr_len];
+    inet_ntop(r->ai_family, r->ai_addr, ip_str, r->ai_addrlen);
+    printf("Listening on address: %s, port: %s", ip_str, MY_PORT);
+
+    struct sockaddr_storage peer_sockaddr;
+    socklen_t peer_sock_len = sizeof(peer_sockaddr);
+
+    // INFO: peer_sockaddr will be used for further communication
+    // with this pair. the sd will keep listening for new connections
+    int peer_fd = accept(sd, (struct sockaddr *)&peer_sockaddr, &peer_sock_len);
+
+    char *message = "Hello, from the server!";
+    int len, bytes_sent;
+    send(peer_fd, message, strlen(message), 0);
+    printf("sent to client: %s", message);
   }
 }
