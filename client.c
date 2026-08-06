@@ -8,20 +8,27 @@ int main(int argc, char *argv[]) {
   memset(&hints, 0, sizeof(hints));
   hints.ai_family = AF_UNSPEC;
   hints.ai_socktype = SOCK_STREAM;
+  hints.ai_flags = AI_PASSIVE;
 
   int status;
 
-  if ((status = getaddrinfo("www.example.com", "3490", &hints, &res) != 0)) {
+  if ((status = getaddrinfo(NULL, "3490", &hints, &res) != 0)) {
     printf("Error on gai: %s\n", gai_strerror(status));
     exit(1);
   }
 
+  int sd;
+
   for (r = res; r != NULL; r = r->ai_next) {
-    int sd = socket(r->ai_family, r->ai_socktype, r->ai_protocol);
+    sd = socket(r->ai_family, r->ai_socktype, r->ai_protocol);
     if (sd == -1) {
       perror("socket creation error");
       continue;
     }
+
+    // INFO: disable address in use errors
+    int opt_enable = 1;
+    setsockopt(sd, SOL_SOCKET, SO_REUSEADDR, &opt_enable, sizeof(opt_enable));
 
     // INFO: no need to call bind cause we don't care
     // about the local port we use (so, no need to bind
@@ -31,6 +38,23 @@ int main(int argc, char *argv[]) {
       continue;
     }
 
-    printf("Connected to remote host");
+    printf("Connected to remote host\n");
+    break;
+  }
+
+  printf("receiving bytes...\n");
+
+  char receive_buf[100];
+  while (1) {
+    int received_bytes = recv(sd, receive_buf, sizeof(receive_buf), 0);
+    if (received_bytes == -1) {
+      perror("receive");
+      exit(1);
+    } else if (received_bytes == 0) {
+      printf("connection closed by remote host\n");
+      exit(1);
+    }
+
+    printf("Message from remote peer: %s\n", receive_buf);
   }
 }
