@@ -75,7 +75,7 @@ int main() {
   }
   printf("sent %d bytes to client: %s\n", bytes_sent, message);
 
-  char send_buf[200];
+  char send_buf[100];
   while (1) {
     printf("server: ");
     if (fgets(send_buf, sizeof(send_buf), stdin) != NULL) {
