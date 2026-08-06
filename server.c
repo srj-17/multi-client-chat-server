@@ -8,6 +8,7 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/types.h>
+#include <unistd.h>
 
 #define MY_PORT "3490"
 #define BACKLOG 10
@@ -49,7 +50,7 @@ int main() {
 
   if (listen(sd, BACKLOG) == -1) {
     perror("listen");
-    exit(0);
+    exit(1);
   }
 
   int ip_addr_len =
@@ -71,7 +72,7 @@ int main() {
   bytes_sent = send(peer_sd, message, len, 0);
   if (bytes_sent == -1) {
     perror("error during sending");
-    exit(0);
+    exit(1);
   }
   printf("sent %d bytes to client: %s\n", bytes_sent, message);
 
@@ -79,10 +80,23 @@ int main() {
   while (1) {
     printf("server: ");
     if (fgets(send_buf, sizeof(send_buf), stdin) != NULL) {
+      // remove newline from send_buf
+      send_buf[strcspn(send_buf, "\r\n")] = '\0';
+
+      if (strcmp(send_buf, "exit") == 0) {
+        if (close(sd) == -1) {
+          perror("close");
+          exit(1);
+        }
+
+        printf("Connection closed");
+        exit(1);
+      }
+
       bytes_sent = send(peer_sd, send_buf, sizeof(send_buf), 0);
       if (bytes_sent == -1) {
         perror("error during sending");
-        exit(0);
+        exit(1);
       }
 
       printf("sent %d bytes to client: %s\n", bytes_sent, send_buf);
