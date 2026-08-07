@@ -6,6 +6,16 @@
 #include <string.h>
 #include <sys/socket.h>
 
+#define RECV_BUF_SIZE 100
+
+void *get_in_addr(struct sockaddr *sa) {
+  if (sa->sa_family == AF_INET) {
+    return &((struct sockaddr_in *)sa)->sin_addr;
+  }
+
+  return &((struct sockaddr_in6 *)sa)->sin6_addr;
+}
+
 int main(int argc, char *argv[]) {
   if (argc != 2) {
     fprintf(stderr, "Usage: client hostname\n");
@@ -45,23 +55,29 @@ int main(int argc, char *argv[]) {
       continue;
     }
 
-    // NOTE: this isn't necessay for our loopback server ip
-    // we could just use gethostname() to get the ip address
-    struct sockaddr peer_addr;
-    socklen_t peer_addr_len = sizeof(peer_addr);
-    getpeername(sd, &peer_addr, &peer_addr_len);
-    char peer_ip_addr[INET_ADDRSTRLEN];
-    inet_ntop(peer_addr.sa_family, &peer_addr, peer_ip_addr, peer_addr_len);
-    printf("Connection created to remote host: %s\n", peer_ip_addr);
-
     break;
   }
 
+  if (r == NULL) {
+    fprintf(stderr, "client: failed to connect");
+  }
+
+  // NOTE: this isn't necessay for our loopback server ip
+  // we could just use gethostname() to get the ip address
+  char str_ip_addr[INET6_ADDRSTRLEN];
+  inet_ntop(r->ai_family, get_in_addr(r->ai_addr), str_ip_addr,
+            sizeof(str_ip_addr));
+  printf("Connection created to remote host: %s\n", str_ip_addr);
+
+  freeaddrinfo(res);
+
   printf("receiving bytes...\n");
 
-  char receive_buf[100];
+  char receive_buf[RECV_BUF_SIZE];
   while (1) {
     int received_bytes = recv(sd, receive_buf, sizeof(receive_buf), 0);
+    receive_buf[received_bytes] = '\0'; // in case full string not received
+
     if (received_bytes == -1) {
       perror("receive");
       exit(1);

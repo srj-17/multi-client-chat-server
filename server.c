@@ -118,7 +118,7 @@ int main() {
       len = strlen(message);
       bytes_sent = send(peer_sd, message, len, 0);
       if (bytes_sent == -1) {
-        perror("error during sending");
+        perror("send");
         exit(1);
       }
       printf("sent %d bytes to client: %s\n", bytes_sent, message);
