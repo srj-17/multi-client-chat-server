@@ -7,15 +7,19 @@
 #include <sys/socket.h>
 
 int main(int argc, char *argv[]) {
+  if (argc != 2) {
+    fprintf(stderr, "Usage: client hostname\n");
+    exit(1);
+  }
+
   struct addrinfo hints, *res, *r;
   memset(&hints, 0, sizeof(hints));
   hints.ai_family = AF_UNSPEC;
   hints.ai_socktype = SOCK_STREAM;
-  hints.ai_flags = AI_PASSIVE; // use loopback ip address
 
   int status;
 
-  if ((status = getaddrinfo(NULL, "3490", &hints, &res) != 0)) {
+  if ((status = getaddrinfo(argv[1], "3490", &hints, &res) != 0)) {
     printf("Error on gai: %s\n", gai_strerror(status));
     exit(1);
   }
