@@ -17,7 +17,6 @@ int main() {
   int pfd_size = 5; // start with room for 5 connections
   int pfd_count = 0;
   struct pollfd *pfds = malloc(sizeof(*pfds) * pfd_size);
-  struct sigaction sa;
 
   int listener_sd = get_listener_socket_descriptor();
 
