@@ -6,6 +6,7 @@
 #include <string.h>
 #include <sys/poll.h>
 #include <sys/socket.h>
+#include <unistd.h>
 
 #define BUF_SIZE 256
 #define N_POLLED_FDS 2
@@ -97,7 +98,10 @@ int main(int argc, char *argv[]) {
     }
 
     if (pfds[0].revents & POLLIN) { // user typed some data
-      fgets(send_buf, sizeof(send_buf), stdin);
+      if (fgets(send_buf, sizeof(send_buf), stdin) == NULL) {
+        continue;
+      }
+
       send_buf[strcspn(send_buf, "\n\r")] = '\0';
 
       pfds[1].events |= POLLOUT; // lookout for clear socket to send data
@@ -128,4 +132,6 @@ int main(int argc, char *argv[]) {
       pfds[1].events &= ~POLLOUT; // don't block for this event anymore
     }
   }
+
+  close(sd);
 }
