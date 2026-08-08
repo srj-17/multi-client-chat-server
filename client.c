@@ -49,10 +49,6 @@ int main(int argc, char *argv[]) {
       continue;
     }
 
-    // INFO: disable address in use errors
-    int opt_enable = 1;
-    setsockopt(sd, SOL_SOCKET, SO_REUSEADDR, &opt_enable, sizeof(opt_enable));
-
     // INFO: no need to call bind cause we don't care
     // about the local port we use (so, no need to bind
     // the socket descriptor to any specific port)
