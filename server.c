@@ -119,7 +119,7 @@ void handle_new_connection(int listener_sd, struct pollfd **pfds, int *pfd_size,
     perror("send");
     exit(1);
   }
-  printf("sent %d bytes to client: %s\n", bytes_sent, message);
+  printf("server: sent %d bytes to client: %s\n", bytes_sent, message);
 }
 
 void delete_from_pfds(struct pollfd *pfds, int *pfd_count, int *pfd_index) {

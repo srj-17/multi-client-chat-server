@@ -103,6 +103,13 @@ int main(int argc, char *argv[]) {
       pfds[1].events |= POLLOUT; // lookout for clear socket to send data
     }
 
+    // in case of socket error (RST from server), conn closed (FIN sent)
+    // or fd invalid / not open
+    if (pfds[1].revents & (POLLERR | POLLHUP | POLLNVAL)) {
+      fprintf(stderr, "client: connection closed by the remote host\n");
+      exit(1);
+    }
+
     if (pfds[1].revents & POLLIN) {
       int received_bytes = recv(sd, receive_buf, sizeof(receive_buf) - 1, 0);
 
