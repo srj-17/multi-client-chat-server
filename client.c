@@ -34,7 +34,7 @@ int main(int argc, char *argv[]) {
 
   int status;
 
-  if ((status = getaddrinfo(argv[1], "3490", &hints, &res) != 0)) {
+  if ((status = getaddrinfo(argv[1], "3490", &hints, &res)) != 0) {
     printf("Error on gai: %s\n", gai_strerror(status));
     exit(1);
   }
@@ -64,7 +64,8 @@ int main(int argc, char *argv[]) {
   }
 
   if (r == NULL) {
-    fprintf(stderr, "client: failed to connect");
+    fprintf(stderr, "client: failed to connect\n");
+    exit(1);
   }
 
   // NOTE: this isn't necessay for our loopback server ip
@@ -101,7 +102,8 @@ int main(int argc, char *argv[]) {
     }
 
     if (pfds[1].revents & POLLIN) {
-      int received_bytes = recv(sd, receive_buf, sizeof(receive_buf), 0);
+      int received_bytes =
+          recv(sd, receive_buf, sizeof(receive_buf) - 1, 0);
 
       if (received_bytes == -1) {
         perror("receive");
@@ -112,13 +114,12 @@ int main(int argc, char *argv[]) {
       }
 
       receive_buf[received_bytes] = '\0'; // in case full string not received
-      receive_buf[received_bytes] = '\0'; // in case full string not received
 
       printf("server: %s\n", receive_buf);
     }
 
     if (pfds[1].revents & POLLOUT) { // socket is clear (we can send data)
-      if (send(pfds[1].fd, send_buf, sizeof(send_buf), 0) == -1) {
+      if (send(pfds[1].fd, send_buf, strlen(send_buf), 0) == -1) {
         perror("send");
         exit(0);
       }
