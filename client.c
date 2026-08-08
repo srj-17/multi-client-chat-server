@@ -1,3 +1,4 @@
+#include "helper.h"
 #include <arpa/inet.h>
 #include <netdb.h>
 #include <netinet/in.h>
@@ -7,27 +8,6 @@
 #include <sys/poll.h>
 #include <sys/socket.h>
 #include <unistd.h>
-
-#define BUF_SIZE 256
-#define N_POLLED_FDS 2
-
-void print_prompt() {
-  printf("me: ");
-  fflush(stdout);
-}
-
-void clear_curr_line() {
-  printf("\r\x1b[2K");
-  fflush(stdout);
-}
-
-void *get_in_addr(struct sockaddr *sa) {
-  if (sa->sa_family == AF_INET) {
-    return &((struct sockaddr_in *)sa)->sin_addr;
-  }
-
-  return &((struct sockaddr_in6 *)sa)->sin6_addr;
-}
 
 int main(int argc, char *argv[]) {
   if (argc != 2) {
