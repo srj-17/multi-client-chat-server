@@ -11,6 +11,16 @@
 #define BUF_SIZE 256
 #define N_POLLED_FDS 2
 
+void print_prompt() {
+  printf("me: ");
+  fflush(stdout);
+}
+
+void clear_curr_line() {
+  printf("\r\x1b[2K");
+  fflush(stdout);
+}
+
 void *get_in_addr(struct sockaddr *sa) {
   if (sa->sa_family == AF_INET) {
     return &((struct sockaddr_in *)sa)->sin_addr;
@@ -86,6 +96,7 @@ int main(int argc, char *argv[]) {
   char receive_buf[BUF_SIZE];
   char send_buf[BUF_SIZE];
   while (1) {
+    print_prompt();
     int events_occured = poll(pfds, N_POLLED_FDS, -1);
 
     if (events_occured == -1) {
@@ -111,13 +122,15 @@ int main(int argc, char *argv[]) {
     }
 
     if (pfds[1].revents & POLLIN) {
+      clear_curr_line();
+
       int received_bytes = recv(sd, receive_buf, sizeof(receive_buf) - 1, 0);
 
       if (received_bytes == -1) {
         perror("receive");
         exit(1);
       } else if (received_bytes == 0) {
-        printf("connection closed by remote host\n");
+        printf("client: connection closed by remote host\n");
         exit(1);
       }
 
@@ -127,6 +140,8 @@ int main(int argc, char *argv[]) {
     }
 
     if (pfds[1].revents & POLLOUT) { // socket is clear (we can send data)
+      clear_curr_line();
+
       if (send(pfds[1].fd, send_buf, strlen(send_buf), 0) == -1) {
         perror("send");
         exit(1);
