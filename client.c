@@ -4,9 +4,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/poll.h>
 #include <sys/socket.h>
 
-#define RECV_BUF_SIZE 100
+#define BUF_SIZE 256
+#define N_POLLED_FDS 2
 
 void *get_in_addr(struct sockaddr *sa) {
   if (sa->sa_family == AF_INET) {
@@ -23,6 +25,9 @@ int main(int argc, char *argv[]) {
   }
 
   struct addrinfo hints, *res, *r;
+
+  struct pollfd pfds[N_POLLED_FDS];
+
   memset(&hints, 0, sizeof(hints));
   hints.ai_family = AF_UNSPEC;
   hints.ai_socktype = SOCK_STREAM;
@@ -71,21 +76,54 @@ int main(int argc, char *argv[]) {
 
   freeaddrinfo(res);
 
-  printf("receiving bytes...\n");
+  // for user inputs to send
+  pfds[0].fd = 0; // stdin
+  pfds[0].events = POLLIN;
 
-  char receive_buf[RECV_BUF_SIZE];
+  pfds[1].fd = sd;
+  pfds[1].events = POLLIN;
+
+  char receive_buf[BUF_SIZE];
+  char send_buf[BUF_SIZE];
   while (1) {
-    int received_bytes = recv(sd, receive_buf, sizeof(receive_buf), 0);
-    receive_buf[received_bytes] = '\0'; // in case full string not received
+    int events_occured = poll(pfds, N_POLLED_FDS, -1);
 
-    if (received_bytes == -1) {
-      perror("receive");
-      exit(1);
-    } else if (received_bytes == 0) {
-      printf("connection closed by remote host\n");
+    if (events_occured == -1) {
+      perror("poll");
       exit(1);
     }
 
-    printf("Message from remote peer: %s\n", receive_buf);
+    if (pfds[0].revents & POLLIN) { // user typed some data
+      fgets(send_buf, sizeof(send_buf), stdin);
+      send_buf[strcspn(send_buf, "\n\r")] = '\0';
+
+      pfds[1].events |= POLLOUT; // lookout for clear socket to send data
+    }
+
+    if (pfds[1].revents & POLLIN) {
+      int received_bytes = recv(sd, receive_buf, sizeof(receive_buf), 0);
+
+      if (received_bytes == -1) {
+        perror("receive");
+        exit(1);
+      } else if (received_bytes == 0) {
+        printf("connection closed by remote host\n");
+        exit(1);
+      }
+
+      receive_buf[received_bytes] = '\0'; // in case full string not received
+      receive_buf[received_bytes] = '\0'; // in case full string not received
+
+      printf("server: %s\n", receive_buf);
+    }
+
+    if (pfds[1].revents & POLLOUT) { // socket is clear (we can send data)
+      if (send(pfds[1].fd, send_buf, sizeof(send_buf), 0) == -1) {
+        perror("send");
+        exit(0);
+      }
+
+      pfds[1].events &= ~POLLOUT; // don't block for this event anymore
+    }
   }
 }
