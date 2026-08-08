@@ -71,8 +71,10 @@ int main(int argc, char *argv[]) {
   // NOTE: this isn't necessay for our loopback server ip
   // we could just use gethostname() to get the ip address
   char str_ip_addr[INET6_ADDRSTRLEN];
-  inet_ntop(r->ai_family, get_in_addr(r->ai_addr), str_ip_addr,
-            sizeof(str_ip_addr));
+  if (inet_ntop(r->ai_family, get_in_addr(r->ai_addr), str_ip_addr,
+                sizeof(str_ip_addr)) == NULL) {
+    perror("inet_ntop");
+  }
   printf("Connection created to remote host: %s\n", str_ip_addr);
 
   freeaddrinfo(res);
@@ -102,8 +104,7 @@ int main(int argc, char *argv[]) {
     }
 
     if (pfds[1].revents & POLLIN) {
-      int received_bytes =
-          recv(sd, receive_buf, sizeof(receive_buf) - 1, 0);
+      int received_bytes = recv(sd, receive_buf, sizeof(receive_buf) - 1, 0);
 
       if (received_bytes == -1) {
         perror("receive");
@@ -121,7 +122,7 @@ int main(int argc, char *argv[]) {
     if (pfds[1].revents & POLLOUT) { // socket is clear (we can send data)
       if (send(pfds[1].fd, send_buf, strlen(send_buf), 0) == -1) {
         perror("send");
-        exit(0);
+        exit(1);
       }
 
       pfds[1].events &= ~POLLOUT; // don't block for this event anymore
